@@ -78,6 +78,18 @@ if (!skipBannerCheck) {
     }
   }
   console.log(`✓ 头图校验通过: ${firstSrc}`);
+
+  // 若正文引用了可选文末底图（bottom-banner.*），同步核验本地文件存在；未引用时静默跳过
+  const bottomMatch = /<img[^>]+src="([^"]*(?:^|\/)bottom-banner\.(?:jpe?g|png|webp))"/i.exec(sourceHtml);
+  if (bottomMatch && !/^(?:data:|https?:|\/\/)/i.test(bottomMatch[1])) {
+    const bottomFile = join(base, bottomMatch[1]);
+    if (!existsSync(bottomFile)) {
+      console.error(`❌ 生成前底图校验失败：未找到底图文件 ${bottomFile}`);
+      console.error('   请先从工作流根目录复制 assets/bottom-banner.* 到该路径后重试。');
+      process.exit(1);
+    }
+    console.log(`✓ 底图校验通过: ${bottomMatch[1]}`);
+  }
 }
 
 let html = sourceHtml;

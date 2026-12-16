@@ -24,6 +24,7 @@ let target = '';
 let theme = 'anthropic';
 let upload = false;
 let autoBanner = false;
+let noBottomBanner = false;
 let skipBannerCheck = false;
 let skipVerify = false;
 
@@ -32,13 +33,14 @@ for (let i = 0; i < argv.length; i++) {
   if (a === '--theme') theme = argv[++i];
   else if (a === '--upload') upload = true;
   else if (a === '--auto-banner') autoBanner = true;
+  else if (a === '--no-bottom-banner') noBottomBanner = true;
   else if (a === '--skip-banner-check') skipBannerCheck = true;
   else if (a === '--skip-verify') skipVerify = true;
   else if (!a.startsWith('-')) target = a;
 }
 
 if (!target) {
-  console.error('用法: npm run article -- <文章目录或article.md> [--theme anthropic] [--upload] [--auto-banner] [--skip-verify]');
+  console.error('用法: npm run article -- <文章目录或article.md> [--theme anthropic] [--upload] [--auto-banner] [--no-bottom-banner] [--skip-verify]');
   process.exit(1);
 }
 
@@ -79,6 +81,25 @@ if (!skipBannerCheck) {
       console.error('❌ 流水线校验失败：article.md 第 1 行缺少 ![星标关注引导图](images/top-banner.jpg)。');
       console.error('   请在正文第 1 行插入该头图，或追加 --auto-banner 仅在本次 HTML 构建中自动注入。');
       process.exit(1);
+    }
+  }
+}
+
+// 1.5 预留可选文末引流底图槽位（assets/bottom-banner.jpg|png|webp，当前为空则静默跳过）
+if (!noBottomBanner) {
+  const bottomCandidates = ['bottom-banner.jpg', 'bottom-banner.jpeg', 'bottom-banner.png', 'bottom-banner.webp'];
+  const bottomAssetName = bottomCandidates.find((name) => existsSync(join(REPO_ROOT, 'assets', name)));
+  const hasBottomInMd = /!\[[^\]]*\]\([^)]*bottom-banner\.(?:jpe?g|png|webp)\)/i.test(md);
+  if (bottomAssetName) {
+    const srcBottom = join(REPO_ROOT, 'assets', bottomAssetName);
+    const dstBottom = join(imgDir, bottomAssetName);
+    if (!existsSync(dstBottom)) {
+      copyFileSync(srcBottom, dstBottom);
+      console.log(`✓ 已自动复制底图: assets/${bottomAssetName} → ${dstBottom}`);
+    }
+    if (!hasBottomInMd) {
+      md = `${md.trimEnd()}\n\n![文末关注引导图](images/${bottomAssetName})\n`;
+      console.log(`✓ 已在临时构建副本末尾自动追加 images/${bottomAssetName}（未修改原 article.md）`);
     }
   }
 }
