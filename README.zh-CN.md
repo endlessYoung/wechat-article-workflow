@@ -87,15 +87,17 @@ console.log(html); // 可直接粘贴的 HTML 片段
 
 ```
 wechat-article-workflow/
-├── SKILL.md                 # Agent 调用手册
+├── SKILL.md                 # 精简版 Agent 调用入口
+├── references/              # 按需参考手册（writing-style / cover-guide / visual-assets）
+├── assets/                  # 公共静态素材（top-banner.jpg）
 ├── README.md / README.zh-CN.md
 ├── src/
 │   ├── index.ts             # 公共 API
 │   ├── cli.ts               # CLI（wechat-format）
 │   ├── core/                # parser / inline / renderer / format
 │   ├── themes/              # types.ts / minimal.ts / anthropic.ts / registry.ts
-│   └── utils/               # css / escape
-├── scripts/                 # 内容生产工具（截图 / 封面 / 内嵌图片 / OCR）
+│   └── utils/               # css / escape / math / highlight / callout-icon
+├── scripts/                 # build-article / code-screenshot / publish / cover / device-gif / verify-copy
 ├── interface/               # 工具契约 / options schema / 插件清单
 ├── docs/                    # architecture.md / theme-guide.md
 ├── examples/                # sample.md + 生成的 HTML
@@ -114,31 +116,25 @@ wechat-article-workflow/
 仓库自带工具脚本，把素材整理成一篇可直接发布的文章：
 
 ```bash
-# 1) OCR 识别截图/文字素材（当模型没有视觉能力时）
-npm run ocr -- path/to/images/
+# 推荐：一键无损流水线（自动校验/拷贝头图 → 临时副本代码块转图 → 排版 HTML → 生成一键复制页 → 自动验收）
+npm run article -- path/to/article-dir --theme anthropic
+# 如需同步上传 GitHub 图床并生成 article-publish.html，追加 --upload
 
-# 2) 围栏代码块全部转成图片（强制；--theme 必须与第 3 步相同）
+# 或按步骤单独调用：
 npm run code-shot -- --md article.md --all --replace --theme anthropic
-
-# 3) 排版成内联样式 HTML
 node dist/cli.js article.md -o article.html --theme anthropic
+npm run publish -- article.html --local
 
-# 4) 把本地图片上传到你的 GitHub 图床，并生成一键复制页面
-npm run publish -- article.html --slug article-01
-#    -> article-publish.html   （公网图片地址）
-#    -> article-copy.html      （一键复制到公众号）
-
-# 5) 公众号封面 2.35:1（完整流程见 SKILL.md §6）
-#    复制 scripts/templates/cover.html 到文章目录，改文案后导出
+# 公众号封面 2.35:1（完整流程见 references/cover-guide.md）
 npm run cover -- path/to/cover.html
 #    -> cover.png / cover.jpg（上传后台用 jpg）
 ```
 
 然后双击打开 `article-copy.html`，点「📋 一键复制到公众号」，到公众号编辑器 Ctrl+V 粘贴。复制页里的图片是内联数据，不依赖本机路径。
 
-> `npm run publish` 会把图片上传到 GitHub 仓库（`WECHAT_IMG_REPO`，默认 `endlessYoung/wechat-blog-images`），并把 `src` 替换为 `cdn.jsdelivr.net` 地址；token 从 `GITHUB_TOKEN` 或 `gh auth token` 读取。
+> `npm run publish` 生成前会自动强校验文首 `top-banner.jpg`；不传 `--local` 时上传图片到 GitHub 仓库（`WECHAT_IMG_REPO`，默认 `endlessYoung/wechat-blog-images`），token 从 `GITHUB_TOKEN` 或 `gh auth token` 读取。
 >
-> 可选：`npm run embed -- article.html article-inline.html`（生成 base64 自包含预览）、`npm run screenshot -- article-inline.html article-preview.png`（整页长截图），以及 `npm run cover -- path/to/cover.html`（2.35:1 封面导出，流程见 [SKILL.md](./SKILL.md#6-公众号封面2351)）。
+> 可选：`npm run embed -- article.html article-inline.html`（base64 自包含预览）、`npm run screenshot -- card.html card.png`（`#card` 或整页长截图）、`npm run verify-copy -- article-copy.html`（无头浏览器剪贴板与图片验收）。
 
 ## 开发
 

@@ -1,7 +1,7 @@
 {
   "name": "wechat-article-workflow",
   "version": "0.1.0",
-  "description": "公众号文章工作流：Markdown/大纲 → 多主题内联样式 HTML，含 OCR 读图、图床上传与一键复制发布。",
+  "description": "公众号文章工作流：Markdown/大纲 → 多主题内联样式 HTML、代码卡片图、2.35:1 封面与一键复制发布。",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -17,6 +17,8 @@
   "files": [
     "dist",
     "SKILL.md",
+    "references",
+    "assets",
     "README.md",
     "interface",
     "docs",
@@ -27,12 +29,13 @@
     "test": "node --import tsx --test \"test/*.test.ts\"",
     "demo": "tsx src/cli.ts examples/sample.md -o examples/sample-output.html",
     "demo:anthropic": "tsx src/cli.ts examples/sample.md -o examples/sample-anthropic.html --theme anthropic",
+    "article": "node --import tsx scripts/build-article.mjs",
     "screenshot": "node scripts/screenshot.mjs",
     "cover": "node scripts/cover.mjs",
     "code-shot": "node --import tsx scripts/code-screenshot.mjs",
     "embed": "node scripts/embed-images.mjs",
-    "ocr": "node scripts/ocr.mjs",
     "publish": "node scripts/publish.mjs",
+    "verify-copy": "node scripts/verify-copy.mjs",
     "dev": "tsx src/cli.ts",
     "typecheck": "tsc --noEmit"
   },
@@ -62,7 +65,6 @@
     "@types/node": "^22.10.0",
     "puppeteer-core": "^25.7.0",
     "sharp": "^0.35.3",
-    "tesseract.js": "^7.0.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2"
   }

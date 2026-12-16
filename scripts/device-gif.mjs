@@ -50,13 +50,15 @@ function findTool(name, envVar, extraPaths = []) {
     process.exit(1);
 }
 
-const scriptDir = dirname(fileURLToPath(import.meta.url));
-const adb = findTool('adb.exe', 'ADB_PATH', [
-    'D:\\Android\\sdk\\platform-tools\\adb.exe',
+const sdkHome = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT || '';
+const adb = findTool(process.platform === 'win32' ? 'adb.exe' : 'adb', 'ADB_PATH', [
+    sdkHome ? join(sdkHome, 'platform-tools', process.platform === 'win32' ? 'adb.exe' : 'adb') : '',
     join(process.env.LOCALAPPDATA || '', 'Android\\Sdk\\platform-tools\\adb.exe'),
     '/opt/homebrew/bin/adb', '/usr/local/bin/adb',
+].filter(Boolean));
+const ffmpeg = findTool(process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg', 'FFMPEG_PATH', [
+    '/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg',
 ]);
-const ffmpeg = findTool('ffmpeg.exe', 'FFMPEG_PATH', ['D:\\ffmpeg\\ffmpeg-master-latest-win64-gpl-shared\\bin\\ffmpeg.exe']);
 
 const serialArgs = opt.serial ? ['-s', opt.serial] : [];
 const run = (file, args, opts = {}) => execFileSync(file, args, { stdio: 'inherit', ...opts });

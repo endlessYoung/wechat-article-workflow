@@ -1,45 +1,29 @@
 #!/usr/bin/env node
 /**
- * 验证 -copy.html 的一键复制按钮：存在 → 点击 → execCommand('copy') 返回 true
- * → 读回剪贴板确认是带内联样式的 text/html 且含正文内容。
- * 同时校验：数学公式已渲染（无残留 LaTeX）、代码块 $ 未被吞、正文无缺失。
+ * 通用校验 -copy.html：
+ * 1) 一键复制按钮存在且可点击复制带内联样式的 text/html
+ * 2) 文首存在 top-banner 引流图（可通过 --skip-banner-check 跳过）
+ * 3) 全部图片均为 data:image/ 且加载正常（naturalWidth > 0）
+ * 4) 无残留 <pre>/``` 代码块（可通过 --allow-code 跳过）、无残留 LaTeX、无非 mp 外链
  *
- * 用法: node scripts/verify-copy.mjs <copy.html>
+ * 用法: node scripts/verify-copy.mjs <article-copy.html> [--skip-banner-check] [--allow-code]
  */
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve, pathToFileURL } from 'node:url';
-import { resolve as resolvePath } from 'node:path';
-import puppeteer from 'puppeteer-core';
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+import { launchBrowser } from './lib/browser.mjs';
 
-const input = process.argv[2];
+const argv = process.argv.slice(2);
+const input = argv.find((a) => !a.startsWith('--'));
+const skipBanner = argv.includes('--skip-banner-check');
+const allowCode = argv.includes('--allow-code');
+
 if (!input) {
-  console.error('用法: node scripts/verify-copy.mjs <copy.html>');
+  console.error('用法: node scripts/verify-copy.mjs <article-copy.html> [--skip-banner-check] [--allow-code]');
   process.exit(1);
 }
 
-const executablePath = [
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-  '/usr/bin/google-chrome',
-  '/usr/bin/chromium',
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-].find((p) => existsSync(p));
-
-if (!executablePath) {
-  console.error('未找到 Chrome/Edge，无法验证。');
-  process.exit(1);
-}
-
-const filePath = resolvePath(input);
-const fileUrl = pathToFileURL(filePath).href;
-
-const browser = await puppeteer.launch({
-  executablePath,
-  headless: true,
-  args: ['--no-sandbox', '--disable-gpu', '--force-color-profile=srgb'],
-});
+const fileUrl = pathToFileURL(resolve(input)).href;
+const browser = await launchBrowser();
 
 const results = [];
 const check = (name, pass, detail = '') => {
@@ -50,43 +34,64 @@ const check = (name, pass, detail = '') => {
 try {
   const page = await browser.newPage();
   await browser.defaultBrowserContext().overridePermissions('file://', ['clipboard-read', 'clipboard-write']);
-
   await page.goto(fileUrl, { waitUntil: 'load' });
-  await new Promise((r) => setTimeout(r, 800));
+  await new Promise((r) => setTimeout(r, 600));
 
-  // 1. 按钮存在
-  const btnText = await page.evaluate(() => {
-    const b = document.querySelector('#bar button');
-    return b ? b.textContent.trim() : null;
+  const inspect = await page.evaluate(() => {
+    const btn = document.querySelector('#bar button');
+    const content = document.getElementById('content');
+    const html = content ? content.innerHTML : '';
+    const text = content ? content.innerText.trim() : '';
+    const imgs = [...document.querySelectorAll('#content img')];
+    const brokenImgs = imgs.filter((i) => !i.complete || i.naturalWidth === 0).length;
+    const nonDataImgs = imgs.filter((i) => !(i.getAttribute('src') || '').startsWith('data:image/')).length;
+    const firstImg = imgs[0];
+    const firstH2 = content ? content.querySelector('h2') : null;
+    const firstImgBeforeH2 = firstImg && (!firstH2 || Boolean(firstImg.compareDocumentPosition(firstH2) & Node.DOCUMENT_POSITION_FOLLOWING));
+    const hasTopBannerAlt = Boolean(firstImg && /星标|关注|banner/i.test(firstImg.getAttribute('alt') || ''));
+    const badLinks = [...document.querySelectorAll('#content a[href]')]
+      .map((a) => a.getAttribute('href') || '')
+      .filter((h) => !/^https?:\/\/mp\.weixin\.qq\.com\//i.test(h));
+    return {
+      btnText: btn ? btn.textContent.trim() : '',
+      textLen: text.length,
+      imgCount: imgs.length,
+      brokenImgs,
+      nonDataImgs,
+      firstImgAlt: firstImg ? (firstImg.getAttribute('alt') || '') : '',
+      firstImgBeforeH2,
+      hasTopBannerAlt,
+      hasPre: /<pre\b/i.test(html) || html.includes('```'),
+      rawLatex: /\\(frac|text|rightarrow|longrightarrow|times)\b|\$\$/.test(html),
+      badLinks,
+    };
   });
-  check('一键复制按钮存在', !!btnText && btnText.includes('一键复制'), btnText ?? '');
 
-  // 2. 正文内容完整
-  const bodyText = await page.evaluate(() => document.body.innerText);
-  check('正文包含标题', bodyText.includes('Jetpack Compose 实战精讲'));
-  check('正文包含核心公式 UI = f(State)', bodyText.includes('UI = f(State)'));
+  check('一键复制按钮存在', inspect.btnText.includes('一键复制'), inspect.btnText);
+  check('正文内容非空', inspect.textLen > 0, `${inspect.textLen} 字符`);
+  if (!skipBanner) {
+    check(
+      '文首包含 top-banner 头图',
+      inspect.imgCount > 0 && inspect.firstImgBeforeH2 && inspect.hasTopBannerAlt,
+      inspect.firstImgAlt || '未检测到首图',
+    );
+  }
+  check(
+    '全部图片已内联且加载正常',
+    inspect.brokenImgs === 0 && inspect.nonDataImgs === 0,
+    `${inspect.imgCount - inspect.brokenImgs}/${inspect.imgCount} 加载成功，非内联 ${inspect.nonDataImgs}`,
+  );
+  if (!allowCode) {
+    check('无残留围栏代码块', !inspect.hasPre);
+  }
+  check('无残留 LaTeX 命令', !inspect.rawLatex);
+  check('无非 mp.weixin.qq.com 外链 <a href>', inspect.badLinks.length === 0, inspect.badLinks.join(', '));
 
-  // 3. 数学已渲染（无残留 LaTeX）
-  const rawLatex = await page.evaluate(() => ({
-    rightarrow: document.body.innerHTML.includes('\\rightarrow'),
-    textCmd: /\\text[^\w]/.test(document.body.innerHTML),
-    dollar: /\$\$/.test(document.getElementById('content').innerHTML),
-  }));
-  check('无残留 LaTeX 命令', !rawLatex.rightarrow && !rawLatex.textCmd && !rawLatex.dollar, JSON.stringify(rawLatex));
-
-  // 4. 代码块 $ 未被吞
-  check('代码块 \$name/\$count 保留', bodyText.includes('Hello $name') && bodyText.includes('次数：$count'));
-
-  // 5. 点击按钮并校验 hint
   await page.click('#bar button');
-  await new Promise((r) => setTimeout(r, 500));
-  const hint = await page.evaluate(() => document.getElementById('hint').textContent);
+  await new Promise((r) => setTimeout(r, 400));
+  const hint = await page.evaluate(() => document.getElementById('hint')?.textContent || '');
   check('点击后提示「已复制」', hint.includes('已复制'), hint);
 
-  // 6. 读回剪贴板，确认 text/html 且含内联样式 + 正文
-  let clipTypes = [];
-  let htmlContent = '';
-  let copyOk = false;
   try {
     const clip = await page.evaluate(async () => {
       const items = await navigator.clipboard.read();
@@ -98,15 +103,8 @@ try {
       }
       return out;
     });
-    clipTypes = Object.keys(clip);
-    htmlContent = clip['text/html'] || '';
-    const hasInlineStyle = /style="/.test(htmlContent);
-    const hasBody = htmlContent.includes('Jetpack Compose 实战精讲');
-    const hasMath = htmlContent.includes('UI = f(State)');
-    copyOk = hasInlineStyle && hasBody;
-    check('剪贴板为 text/html 且含内联样式', hasInlineStyle, `types=[${clipTypes.join(', ')}]`);
-    check('剪贴板 HTML 含正文', hasBody);
-    check('剪贴板 HTML 含已渲染公式', hasMath);
+    const htmlClip = clip['text/html'] || '';
+    check('剪贴板为带内联样式的 text/html', /style="/.test(htmlClip), `types=[${Object.keys(clip).join(', ')}]`);
   } catch (e) {
     check('读回剪贴板（clipboard.read）', false, String(e.message).slice(0, 120));
   }

@@ -42,3 +42,11 @@ test('加粗内的数学 $...$ 也能被渲染', () => {
   assert.match(html, /→/);
   assert.doesNotMatch(html, /\\rightarrow/);
 });
+
+test('\\frac{a}{b} 转换为清晰的分式表达，不残留 frac 字符', () => {
+  const md = '$$\\text{能量 } E = \\frac{P \\times t}{3600} + \\frac{a}{b}$$';
+  const { html } = format(md, { theme: 'anthropic' });
+  assert.doesNotMatch(html, /frac/);
+  assert.ok(html.includes('(P × t) / 3600'));
+  assert.ok(html.includes('a / b'));
+});

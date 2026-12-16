@@ -16,7 +16,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import puppeteer from 'puppeteer-core';
+import { launchBrowser } from './lib/browser.mjs';
 import { getTheme, listThemeIds } from '../src/themes/registry.ts';
 import { styleToString } from '../src/utils/css.ts';
 import { escapeHtml } from '../src/utils/escape.ts';
@@ -53,20 +53,6 @@ if (!mdPath) {
   console.error(
     '用法: node --import tsx scripts/code-screenshot.mjs --md article.md [--out-dir images] [--replace] [--all] [--theme anthropic]',
   );
-  process.exit(1);
-}
-
-const executablePath = [
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-  '/usr/bin/google-chrome',
-  '/usr/bin/chromium',
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-].find((p) => existsSync(p));
-if (!executablePath) {
-  console.error('未找到 Chrome/Edge。');
   process.exit(1);
 }
 
@@ -248,10 +234,7 @@ if (targets.length === 0) {
 
 console.log(`代码图主题: ${theme.id}（与 wechat-format --theme 必须相同）`);
 
-const browser = await puppeteer.launch({
-  executablePath,
-  headless: true,
-  args: ['--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--force-color-profile=srgb'],
+const browser = await launchBrowser({
   defaultViewport: { width: 640, height: 2400, deviceScaleFactor: 2 },
 });
 

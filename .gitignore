@@ -11,6 +11,8 @@ articles/
 # article-specific development internals（具体文章开发时的内部文件）
 hover-test/
 annotate-shot.py
+scripts/annotate-perfetto.py
+scripts/make-slot-skip-gif.mjs
 perfetto-*.mjs
 tools/
 

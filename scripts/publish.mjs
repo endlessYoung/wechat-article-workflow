@@ -13,7 +13,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { resolve, join, dirname, basename } from 'node:path';
 import { execSync } from 'node:child_process';
-import sharp from 'sharp';
+import { findLocalImages, inlineLocalImages } from './lib/inline-images.mjs';
 
 const argv = process.argv.slice(2);
 const input = argv[0];
@@ -53,39 +53,6 @@ if (!slug) {
   slug = stem.replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'article';
 }
 
-const GIF_MAX = 5 * 1024 * 1024;
-
-async function inlineLocalImages(source, dir, rels) {
-  let out = source;
-  for (const rel of rels) {
-    const p = join(dir, rel);
-    if (!existsSync(p)) {
-      console.warn(`skip 内联（文件不存在）: ${rel}`);
-      continue;
-    }
-    const buf = readFileSync(p);
-    let data;
-    if (/\.gif$/i.test(rel)) {
-      if (buf.length > GIF_MAX) {
-        console.warn(`GIF 超过 5MB，公众号无法作为动图插入: ${rel} (${(buf.length / 1024 / 1024).toFixed(2)}MB)`);
-        continue;
-      }
-      data = `data:image/gif;base64,${buf.toString('base64')}`;
-    } else {
-      const img = sharp(buf);
-      const meta = await img.metadata();
-      const pipeline = meta.width > 1080 ? img.resize({ width: 1080, withoutEnlargement: true }) : img;
-      const png = await pipeline.png({ compressionLevel: 9 }).toBuffer();
-      data = `data:image/png;base64,${png.toString('base64')}`;
-    }
-    out = out.split(`src="${rel}"`).join(`src="${data}"`);
-    const leaf = basename(rel).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    out = out.replace(new RegExp(`src="https://cdn\\.jsdelivr\\.net/gh/[^"]+/${leaf}"`, 'g'), `src="${data}"`);
-    console.log(`内联: ${rel} (${(buf.length / 1024).toFixed(0)}KB)`);
-  }
-  return out;
-}
-
 const sourceHtml = readFileSync(htmlPath, 'utf8');
 
 // 生成前强制检查文首固定引流头图（top-banner.jpg）
@@ -114,9 +81,7 @@ if (!skipBannerCheck) {
 }
 
 let html = sourceHtml;
-// 匹配相对路径图片（排除 data: / http(s): / 根路径）
-const re = /src="((?!data:|https?:|\/\/|\/)[^"]+\.(?:png|jpe?g|webp|gif))"/gi;
-const unique = [...new Set([...html.matchAll(re)].map((m) => m[1]))];
+const unique = findLocalImages(html);
 
 const authHeaders = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' };
 
@@ -171,7 +136,7 @@ if (!localOnly) {
   writeFileSync(publishPath, html, 'utf8');
 }
 
-const copyHtml = await inlineLocalImages(sourceHtml, base, unique);
+const copyHtml = await inlineLocalImages(sourceHtml, base, { rels: unique, replaceCdn: true });
 
 const scheme = 'only light';
 const pageBg = '#ffffff';

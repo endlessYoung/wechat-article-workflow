@@ -10,8 +10,8 @@
 import { existsSync } from 'node:fs';
 import { dirname, join, parse, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import puppeteer from 'puppeteer-core';
 import sharp from 'sharp';
+import { launchBrowser } from './lib/browser.mjs';
 
 const COVER_W = 2350;
 const COVER_H = 1000;
@@ -37,25 +37,7 @@ const dir = dirname(htmlPath);
 const pngPath = resolve(output || join(dir, 'cover.png'));
 const jpgPath = join(dirname(pngPath), `${parse(pngPath).name}.jpg`);
 
-const executablePath = [
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-  '/usr/bin/google-chrome',
-  '/usr/bin/chromium',
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-].find((p) => existsSync(p));
-if (!executablePath) {
-  console.error('未找到 Chrome/Edge，请安装或手动指定 executablePath。');
-  process.exit(1);
-}
-
-const browser = await puppeteer.launch({
-  executablePath,
-  headless: true,
-  args: ['--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--force-color-profile=srgb'],
-});
+const browser = await launchBrowser();
 try {
   const page = await browser.newPage();
   await page.setViewport({ width: COVER_W, height: COVER_H, deviceScaleFactor: 1 });

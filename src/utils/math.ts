@@ -33,6 +33,7 @@ export function renderMath(latex: string): string {
     [/\\approx/g, '≈'],
     [/\\equiv/g, '≡'],
     [/\\times/g, '×'],
+    [/\\div\b/g, '÷'],
     [/\\cdot/g, '·'],
     [/\\pm/g, '±'],
     [/\\mp/g, '∓'],
@@ -59,10 +60,23 @@ export function renderMath(latex: string): string {
     s = s.replace(re, to);
   }
 
+  // \frac{a}{b} → a / b（含运算符的分子或分母自动加括号，保证优先级清晰）
+  const wrapIfCompound = (expr: string): string => {
+    const plain = expr.replace(/<[^>]+>/g, '').trim();
+    return /[+\-×÷/]/.test(plain) ? `(${expr.trim()})` : expr.trim();
+  };
+  let prev = '';
+  while (prev !== s) {
+    prev = s;
+    s = s.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, (_m, num: string, den: string) => {
+      return `${wrapIfCompound(num)} / ${wrapIfCompound(den)}`;
+    });
+  }
+
   // 未知命令回退：去掉反斜杠，保留字面量
   s = s.replace(/\\([a-zA-Z]+)/g, '$1');
 
-  // 移除剩余分组花括号（\frac 等结构未实现，去括号保可读）
+  // 移除剩余分组花括号
   s = s.replace(/[{}]/g, '');
   return s;
 }

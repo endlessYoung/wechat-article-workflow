@@ -87,15 +87,17 @@ Add a theme in minutes — see `docs/theme-guide.md`.
 
 ```
 wechat-article-workflow/
-├── SKILL.md                 # agent-facing skill manual
+├── SKILL.md                 # lean agent-facing skill entry
+├── references/              # on-demand manuals (writing-style / cover-guide / visual-assets)
+├── assets/                  # shared static assets (top-banner.jpg)
 ├── README.md / README.zh-CN.md
 ├── src/
 │   ├── index.ts             # public API
 │   ├── cli.ts               # CLI (wechat-format)
 │   ├── core/                # parser / inline / renderer / format
 │   ├── themes/              # types.ts / minimal.ts / anthropic.ts / registry.ts
-│   └── utils/               # css / escape
-├── scripts/                 # content-production utilities (screenshot / cover / embed / ocr)
+│   └── utils/               # css / escape / math / highlight / callout-icon
+├── scripts/                 # build-article / code-screenshot / publish / cover / device-gif / verify-copy
 ├── interface/               # tool contract / options schema / plugin manifest
 ├── docs/                    # architecture.md / theme-guide.md
 ├── examples/                # sample.md + generated HTML
@@ -114,31 +116,26 @@ wechat-article-workflow/
 The repo ships utility scripts that turn raw material into a finished, publishable article:
 
 ```bash
-# 1) OCR screenshots/text material (when the model has no vision)
-npm run ocr -- path/to/images/
+# Recommended: one-command non-destructive pipeline (keeps fenced code intact in article.md)
+# Validates/copies top-banner.jpg -> renders code cards -> formats HTML -> generates -copy.html -> runs verify-copy
+npm run article -- path/to/article-dir --theme anthropic
+# Pass --upload to also upload local images to GitHub image host (generates article-publish.html)
 
-# 2) Convert ALL fenced code blocks to images (required; --theme must match step 3)
+# Or run individual steps manually:
 npm run code-shot -- --md article.md --all --replace --theme anthropic
-
-# 3) Format the article into inline-styled HTML
 node dist/cli.js article.md -o article.html --theme anthropic
+npm run publish -- article.html --local
 
-# 4) Upload local images to your GitHub image host + generate a one-click copy page
-npm run publish -- article.html --slug article-01
-#    -> article-publish.html  (public image URLs)
-#    -> article-copy.html     (one-click copy to WeChat)
-
-# 5) WeChat cover at 2.35:1 (full procedure in SKILL.md §6)
-#    Copy scripts/templates/cover.html into the article folder, edit copy, then:
+# WeChat cover at 2.35:1 (full procedure in references/cover-guide.md)
 npm run cover -- path/to/cover.html
 #    -> cover.png / cover.jpg (upload the jpg)
 ```
 
 Then open `article-copy.html`, click **“📋 一键复制到公众号”**, and paste (Ctrl+V) into the WeChat editor. Images in the copy page are inlined, so the paste does not depend on local file paths.
 
-> `npm run publish` uploads images to a GitHub repo (`WECHAT_IMG_REPO`, default `endlessYoung/wechat-blog-images`) and rewrites `src` to `cdn.jsdelivr.net` URLs. It reads the token from `GITHUB_TOKEN` or `gh auth token`.
+> `npm run publish` checks for `top-banner.jpg` before generating output; without `--local`, it uploads images to a GitHub repo (`WECHAT_IMG_REPO`, default `endlessYoung/wechat-blog-images`) using `GITHUB_TOKEN` or `gh auth token`.
 >
-> Optional: `npm run embed -- article.html article-inline.html` (self-contained base64 preview), `npm run screenshot -- article-inline.html article-preview.png` (full-page long screenshot), and `npm run cover -- path/to/cover.html` (2.35:1 cover export; procedure in [SKILL.md](./SKILL.md#6-公众号封面2351)).
+> Optional: `npm run embed -- article.html article-inline.html` (self-contained base64 preview), `npm run screenshot -- card.html card.png` (`#card` or full-page screenshot), and `npm run verify-copy -- article-copy.html` (headless clipboard & image verification).
 
 ## Development
 
