@@ -74,4 +74,4 @@ export function format(markdown: string, options?: FormatOptions): FormatResult 
 
 这是分割线之后的一段收尾文字。
 
-![示例图片](https://example.com/demo.png)
+![工作流排版链路示意](sample-diagram.png)
