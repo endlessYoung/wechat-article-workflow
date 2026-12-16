@@ -28,7 +28,7 @@
 - **主题引用模块**——文内上标 `[1]` 标记 + 文末参考文献列表（`::: references`）。
 - **公众号兼容**——无 `<style>`/外链 CSS；卡片与代码块用 `<section>` 包裹；代码块 `white-space: pre-wrap` 防移动端横向溢出。
 - **样式与逻辑分离**——所有视觉规则收敛进 `Theme` 契约，渲染器零硬编码；新增一套风格 = 写一个 `Theme` 对象 + `registerTheme()`。
-- **内置两套主题**——`minimal`（极简白）与 `anthropic`（暖白研究，致敬 Anthropic 研究页）。
+- **内置两套主题**——`minimal`（极简白）、`anthropic`（暖白研究，致敬 Anthropic 研究页）。不提供深色主题。
 - **Agent 原生**——库 API + CLI + SKILL.md 手册 + `wechat_format` 工具契约，可对接 DeepSeek Harness / 插件。
 - **零运行时依赖**——自研 Markdown 解析器，Node >= 18。
 
@@ -60,7 +60,7 @@ console.log(html); // 可直接粘贴的 HTML 片段
 
 | 组件 | 语法 |
 | --- | --- |
-| 标题 | `#` `## N. 标题` `###` |
+| 标题 | `#` `## N. 标题` `### N.M 标题` |
 | 段落 / 加粗 / 斜体 / 删除线 | 空行 / `**x**` / `*x*` / `~~x~~` |
 | 行内代码 / 链接 / 图片 | `` `x` `` / `[文字](url)`（仅 mp.weixin.qq.com 可点） / `![alt](url)` |
 | 引用块 | `> 文字` |
@@ -117,8 +117,8 @@ wechat-article-workflow/
 # 1) OCR 识别截图/文字素材（当模型没有视觉能力时）
 npm run ocr -- path/to/images/
 
-# 2) 围栏代码块全部转成图片（强制；短代码也要转，不得删减）
-npm run code-shot -- --md article.md --all --replace
+# 2) 围栏代码块全部转成图片（强制；--theme 必须与第 3 步相同）
+npm run code-shot -- --md article.md --all --replace --theme anthropic
 
 # 3) 排版成内联样式 HTML
 node dist/cli.js article.md -o article.html --theme anthropic
@@ -134,7 +134,7 @@ npm run cover -- path/to/cover.html
 #    -> cover.png / cover.jpg（上传后台用 jpg）
 ```
 
-然后双击打开 `article-copy.html`，点「📋 一键复制到公众号」，到公众号编辑器 Ctrl+V 粘贴——图片会自动从 jsDelivr 加载。
+然后双击打开 `article-copy.html`，点「📋 一键复制到公众号」，到公众号编辑器 Ctrl+V 粘贴。复制页里的图片是内联数据，不依赖本机路径。
 
 > `npm run publish` 会把图片上传到 GitHub 仓库（`WECHAT_IMG_REPO`，默认 `endlessYoung/wechat-blog-images`），并把 `src` 替换为 `cdn.jsdelivr.net` 地址；token 从 `GITHUB_TOKEN` 或 `gh auth token` 读取。
 >

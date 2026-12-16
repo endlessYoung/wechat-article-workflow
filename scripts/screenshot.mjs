@@ -45,8 +45,13 @@ try {
     '<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#ffffff;}</style>' + content,
     { waitUntil: 'load' },
   );
-  await new Promise((r) => setTimeout(r, 2500));
-  await page.screenshot({ path: output, fullPage: true });
+  await new Promise((r) => setTimeout(r, 1000));
+  const card = await page.$('#card');
+  if (card) {
+    await card.screenshot({ path: output });
+  } else {
+    await page.screenshot({ path: output, fullPage: true });
+  }
   console.log(`saved: ${output}`);
 } finally {
   await browser.close();

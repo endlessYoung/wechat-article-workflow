@@ -72,6 +72,21 @@ test('二级标题按 1. 2. 连续编号时不告警', () => {
   assert.ok(!result.warnings.some((w) => w.includes('二级标题')));
 });
 
+test('三级标题缺少 N.M 序号时触发告警', () => {
+  const result = format('## 1. 第一节\n\n### 在时间线上看\n\n正文');
+  assert.ok(result.warnings.some((w) => w.includes('三级标题')));
+});
+
+test('三级标题按 1.1 1.2 连续编号时不告警', () => {
+  const result = format('## 1. 第一节\n\n### 1.1 看图\n\n正文\n\n### 1.2 聚合\n\n正文\n\n## 2. 第二节\n\n### 2.1 看图\n\n正文');
+  assert.ok(!result.warnings.some((w) => w.includes('三级标题')));
+});
+
+test('三级标题章号与所属 H2 不一致时触发告警', () => {
+  const result = format('## 1. 第一节\n\n### 2.1 看图\n\n正文');
+  assert.ok(result.warnings.some((w) => w.includes('三级标题')));
+});
+
 test('二级标题跳号时触发告警', () => {
   const result = format('## 1. 第一节\n\n正文\n\n## 3. 第三节\n\n正文');
   assert.ok(result.warnings.some((w) => w.includes('二级标题')));
@@ -86,6 +101,16 @@ test('图片触发告警', () => {
   const result = format('![alt](https://a.b/x.png)');
   assert.equal(result.stats.images, 1);
   assert.ok(result.warnings.some((w) => w.includes('图片')));
+});
+
+test('文首缺少 top-banner 头图时触发告警', () => {
+  const result = format('## 1. 第一节\n\n正文内容');
+  assert.ok(result.warnings.some((w) => w.includes('top-banner')));
+});
+
+test('文首包含 top-banner 头图时不触发缺头图告警', () => {
+  const result = format('![星标关注引导图](images/top-banner.jpg)\n\n## 1. 第一节\n\n正文内容');
+  assert.ok(!result.warnings.some((w) => w.includes('top-banner')));
 });
 
 test('未知主题抛错', () => {

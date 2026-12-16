@@ -30,11 +30,58 @@ test('高亮内容仍被 HTML 转义', () => {
   assert.match(html, /&gt;/);
 });
 
-test('非 Kotlin 代码块不高亮（纯转义）', () => {
+test('非 Kotlin / Java / SQL 的纯文本块不高亮（纯转义）', () => {
   const md = '```\n登录失败 -> 显示错误\n```';
   const { html } = format(md, { theme: 'anthropic' });
   assert.doesNotMatch(html, /<span style="color:/);
   assert.match(html, /登录失败/);
+});
+
+test('Java 关键字、类型、字符串、数字被着色', () => {
+  const html = highlightCode(
+    'public class Foo {\n  private final int n = 15;\n  void run() { Thread.sleep(500); }\n}',
+    'java',
+    SYNTAX,
+  );
+  assert.match(html, /color:#b25c3c">public/);
+  assert.match(html, /color:#b25c3c">class/);
+  assert.match(html, /color:#b25c3c">void/);
+  assert.match(html, /color:#6a4f9e">Thread/);
+  assert.match(html, /color:#b0782d">15/);
+});
+
+test('SQL 关键字大小写不敏感并着色', () => {
+  const html = highlightCode(
+    'INCLUDE PERFETTO MODULE android.binder;\nSELECT method_name, COUNT(*) AS n FROM android_binder_txns WHERE is_sync',
+    'sql',
+    SYNTAX,
+  );
+  assert.match(html, /color:#b25c3c">INCLUDE/i);
+  assert.match(html, /color:#b25c3c">SELECT/i);
+  assert.match(html, /color:#b25c3c">FROM/i);
+  assert.match(html, /color:#b25c3c">WHERE/i);
+});
+
+test('protobuf 字段名、字符串、数字被着色', () => {
+  const html = highlightCode('name: "linux.ftrace"\nsize_kb: 65536\nscan_all_processes_on_start: true', 'protobuf', SYNTAX);
+  assert.match(html, /color:#2e6e8e">name/);
+  assert.match(html, /color:#5c7a3a">/);
+  assert.match(html, /color:#b0782d">65536/);
+  assert.match(html, /color:#b25c3c">true/);
+});
+
+test('bash 关键字与长选项被着色', () => {
+  const html = highlightCode('adb shell perfetto --txt -o /tmp/t < ipc_trace.pbtxt', 'bash', SYNTAX);
+  assert.match(html, /color:#b25c3c">adb/);
+  assert.match(html, /color:#b25c3c">shell/);
+  assert.match(html, /color:#2e6e8e">--txt/);
+});
+
+test('AIDL oneway 按 Java 关键字着色', () => {
+  const html = highlightCode('oneway void blockForAsync(long ms);', 'aidl', SYNTAX);
+  assert.match(html, /color:#b25c3c">oneway/);
+  assert.match(html, /color:#b25c3c">void/);
+  assert.match(html, /color:#b25c3c">long/);
 });
 
 test('XML 注释必须转义，不能当成 HTML 注释输出', () => {

@@ -15,10 +15,10 @@
  *   --serial <id>       adb 设备序列号（多设备时必填）
  *
  * 录制开始前有 1s 倒计时，方便切到目标页面；Ctrl+C 可提前结束（会正常收尾转 GIF）。
- * 产物：output.gif（palette 优化，循环播放）。
+ * 产物：output.gif（palette 优化，循环播放）。公众号正文 GIF 须小于 5MB。
  */
 import { execFileSync, execFile } from 'node:child_process';
-import { existsSync, unlinkSync } from 'node:fs';
+import { existsSync, unlinkSync, statSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -91,4 +91,10 @@ run(ffmpeg, ['-y', '-i', mp4, '-i', palettePng, '-lavfi', `${filter} [x]; [x][1:
 unlinkSync(palettePng);
 if (!opt['keep-mp4'] && existsSync(mp4)) unlinkSync(mp4);
 
-console.log(`完成: ${output}`);
+const bytes = statSync(output).size;
+const mb = bytes / 1024 / 1024;
+if (bytes > 5 * 1024 * 1024) {
+  console.error(`GIF 为 ${mb.toFixed(2)}MB，超过公众号 5MB 限制。请降低 --width / --fps / --duration 后重录。`);
+  process.exit(1);
+}
+console.log(`完成: ${output} (${mb < 1 ? `${(bytes / 1024).toFixed(0)}KB` : `${mb.toFixed(2)}MB`}，公众号上限 5MB)`);

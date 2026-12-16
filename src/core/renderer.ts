@@ -21,7 +21,59 @@ type RefIndex = Map<string, Reference>;
  * - H4+ 统一降级为 H3 视觉（正文不建议超过三层标题）。
  */
 export function renderBlocks(blocks: Block[], theme: Theme, refs: RefIndex = new Map()): string {
-  return blocks.map((b) => renderBlock(b, theme, refs)).join('\n');
+  return blocks.map((b) => wrapCanvasBlock(renderBlock(b, theme, refs), theme)).join('\n');
+}
+
+/** 主题整篇底色；空表示不铺底。 */
+function canvasColor(theme: Theme): string | undefined {
+  const raw = String(theme.article.backgroundColor ?? '').trim();
+  return raw || undefined;
+}
+
+/** 块级样式没有自己的底时，铺上整篇底色。 */
+function withCanvas(style: Style, theme: Theme): Style {
+  const bg = canvasColor(theme);
+  if (!bg || style.backgroundColor !== undefined) return style;
+  return { ...style, backgroundColor: bg };
+}
+
+/**
+ * 每个顶层块再包一层带底色的 section。公众号插图时会从图片处切断容器，
+ * 切断后每一段仍自带底，避免露出微信白底。
+ */
+function wrapCanvasBlock(html: string, theme: Theme): string {
+  const bg = canvasColor(theme);
+  if (!bg || !html) return html;
+  return `<section style="${styleToString({
+    backgroundColor: bg,
+    margin: '0',
+    padding: '1px 0',
+    width: '100%',
+  })}">${html}</section>`;
+}
+
+function isImageOnlyParagraph(text: string): boolean {
+  const tokens = parseInline(text).filter((t) => t.type !== 'text' || t.value.trim() !== '');
+  return tokens.length > 0 && tokens.every((t) => t.type === 'image');
+}
+
+function renderStandaloneImages(text: string, theme: Theme): string {
+  const images = parseInline(text).filter((t): t is Extract<InlineToken, { type: 'image' }> => t.type === 'image');
+  const bg = canvasColor(theme);
+  const wrap = styleToString({
+    backgroundColor: bg,
+    margin: '0',
+    padding: '1.4em 0',
+    textAlign: 'center',
+    fontSize: '0',
+    lineHeight: '0',
+    width: '100%',
+  });
+  const imgStyle = styleToString({ ...theme.image, margin: '0 auto' });
+  const imgs = images
+    .map((t) => `<img src="${escapeHtml(t.src)}" alt="${escapeHtml(t.alt)}" style="${imgStyle}" />`)
+    .join('');
+  return `<section style="${wrap}">${imgs}</section>`;
 }
 
 function renderInline(tokens: InlineToken[], theme: Theme, refs: RefIndex): string {
@@ -55,19 +107,29 @@ function renderInline(tokens: InlineToken[], theme: Theme, refs: RefIndex): stri
           return '';
       }
     })
-    .join('');
+    .join('')
+    // 防止移动端/公众号编辑器在 </strong> 与中文冒号之间断行导致冒号落到行首
+    .replace(/<\/strong>([：:])/g, '$1</strong>');
 }
 
 function renderBlock(b: Block, theme: Theme, refs: RefIndex): string {
   switch (b.type) {
     case 'heading': {
       const tag = `h${Math.min(b.level, 6)}`;
-      return `<${tag} style="${styleToString(headingStyle(b.level, theme))}">${renderInline(parseInline(b.text), theme, refs)}</${tag}>`;
+      return `<${tag} style="${styleToString(withCanvas(headingStyle(b.level, theme), theme))}">${renderInline(parseInline(b.text), theme, refs)}</${tag}>`;
     }
     case 'paragraph':
-      return `<p style="${styleToString(theme.paragraph)}">${renderInline(parseInline(b.text), theme, refs)}</p>`;
-    case 'blockquote':
-      return `<blockquote style="${styleToString(theme.blockquote)}">${renderInline(parseInline(b.text), theme, refs)}</blockquote>`;
+      if (isImageOnlyParagraph(b.text)) return renderStandaloneImages(b.text, theme);
+      return `<p style="${styleToString(withCanvas(theme.paragraph, theme))}">${renderInline(parseInline(b.text), theme, refs)}</p>`;
+    case 'blockquote': {
+      const inner = b.text
+        .split(/\n+/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => renderInline(parseInline(line), theme, refs))
+        .join('<br />');
+      return `<blockquote style="${styleToString(theme.blockquote)}">${inner}</blockquote>`;
+    }
     case 'code': {
       const cb = theme.codeBlock;
       const lang = b.lang ? `<p style="${styleToString(cb.lang)}">${escapeHtml(b.lang)}</p>` : '';
@@ -78,7 +140,7 @@ function renderBlock(b: Block, theme: Theme, refs: RefIndex): string {
     case 'table':
       return renderTable(b, theme, refs);
     case 'math':
-      return `<p style="${styleToString(theme.math.block)}">${renderMath(b.value)}</p>`;
+      return `<p style="${styleToString(withCanvas(theme.math.block, theme))}">${renderMath(b.value)}</p>`;
     case 'list':
       return renderList(b, theme, refs);
     case 'callout':
@@ -98,7 +160,7 @@ function headingStyle(level: number, theme: Theme): Style {
 
 function renderList(b: Extract<Block, { type: 'list' }>, theme: Theme, refs: RefIndex): string {
   const tag = b.ordered ? 'ol' : 'ul';
-  const listStyle = b.ordered ? theme.list.ol : theme.list.ul;
+  const listStyle = withCanvas(b.ordered ? theme.list.ol : theme.list.ul, theme);
   const items = b.items.map((item) => renderListItem(item, theme, refs)).join('\n');
   return `<${tag} style="${styleToString(listStyle)}">\n${items}\n</${tag}>`;
 }

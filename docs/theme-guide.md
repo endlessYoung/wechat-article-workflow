@@ -8,7 +8,8 @@
 
 - `Style` 是 `Record<string, string | number | undefined>`，**camelCase 键**（如 `fontSize`、`backgroundColor`），会被自动转为 `font-size`、`background-color`。
 - `base` 与 `colors` 是「全局令牌」，供主题作者与未来自动化派生使用；渲染器当前主要读取组件字段。
-- `article` 是整篇包裹容器样式（如暖白纸张底、阅读列宽、内边距）；空对象 `{}` 表示不包裹。内置 `anthropic` 主题演示了其用法。
+- `article` 是整篇包裹容器样式（如暖白纸张底、阅读列宽、内边距）；空对象 `{}` 表示不包裹。内置 `anthropic` 演示了浅色纸张 + `color-scheme:only light`。不要做深色整篇底。
+- 代码块截图（`scripts/code-screenshot.mjs --theme <id>`）读取同一套 `codeBlock` / `syntax` / `article` 色，与 `wechat-format --theme` 必须相同。
 - 每种组件都有独立字段；未使用的值可用 `undefined` 或省略（序列化时会过滤）。
 
 ## 2. 最小示例
@@ -79,7 +80,7 @@ registerTheme(brand);
 
 1. **key 用 camelCase**：`backgroundColor`、`fontSize`、`paddingLeft`。数值可传 `number`（如 `lineHeight: 1.75`）。
 2. **内联样式限制**：公众号编辑器只保留内联 `style`，避免依赖 `display:grid`、`position:fixed`、`@media`、CSS 变量等（部分会被过滤或表现异常）。优先 `margin/padding/背景/边框/字号/行高/颜色`。
-3. **容器用 `<section>`**：卡片与代码块由渲染器输出为 `<section>`，主题只需给样式。
+3. **容器用 `<section>`**：卡片与代码块由渲染器输出为 `<section>`，主题只需给样式。`article.backgroundColor` 会嵌套 section 并铺到每个块和独立图片上；不要用 table 铺整篇底，公众号表格里不能放图。
 4. **提示卡四类**：`tip / note / warning / important` 必须齐全（渲染器按 `CalloutKind` 索引）。`icon` 填 Lucide 名（`lightbulb` / `info` / `warning` / `star`），会渲成内联 SVG；未知值当普通文字（仍可用 emoji）。公众号会剥外链字体，不能用 Font Awesome 网页字体。
 5. **主题引用字段**：`cite`（文内上标）、`citeLink`（上标锚点）、`references`（文末列表：`label/title/list/item/index/refTitle/meta/link`）需齐全。
 6. **标题层级**：只提供 `h1/h2/h3`；H4+ 自动降级到 `h3` 视觉。

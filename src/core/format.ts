@@ -45,6 +45,7 @@ export interface FormatResult {
 }
 
 const IMAGE_RE = /!\[[^\]]*\]\([^)]+\)/g;
+const TOP_BANNER_RE = /^!\[[^\]]*\]\([^)]*top-banner\.(?:jpe?g|png|webp)\)\s*$/i;
 
 /** 提取块的可搜索文本（用于统计/告警）。 */
 function blockText(b: Block): string {
@@ -67,11 +68,25 @@ function countCitations(b: Block): number {
   return parseInline(text).filter((t) => t.type === 'cite').length;
 }
 
-/** 若主题定义了整篇包裹样式（如暖白纸张底），则包裹一层 section。 */
+/**
+ * 整篇底色：嵌套两层 section。不要用 table——公众号不允许表格里放图，
+ * 一插入图片就会把 table 拆掉，底色跟着没了。
+ */
 function wrapArticle(html: string, theme: Theme): string {
   const style = styleToString(theme.article);
   if (!style) return html;
-  return `<section style="${style}">\n${html}\n</section>`;
+
+  const shell = styleToString({
+    backgroundColor: theme.article.backgroundColor,
+    color: theme.article.color,
+    colorScheme: theme.article.colorScheme,
+    forcedColorAdjust: theme.article.forcedColorAdjust,
+    width: '100%',
+    maxWidth: theme.article.maxWidth ?? '100%',
+    margin: '0',
+  });
+
+  return `<section style="${shell}"><section style="${style}">\n${html}\n</section></section>`;
 }
 
 /** 汇总全部参考文献条目为「编号 → 条目」索引。 */
@@ -164,20 +179,53 @@ function collectWarnings(blocks: Block[], refs: Map<string, Reference>): string[
 
   if (blocks.length === 0) {
     warnings.push('输入内容为空。');
+  } else {
+    const first = blocks[0];
+    const hasTopBanner = first.type === 'paragraph' && TOP_BANNER_RE.test(first.text.trim());
+    if (!hasTopBanner) {
+      warnings.push(
+        '文首缺少固定引流头图（top-banner.jpg）：请将 assets/top-banner.jpg 复制到文章 images/ 目录，并在正文第 1 行插入 ![星标关注引导图](images/top-banner.jpg)。',
+      );
+    }
   }
   if (blocks.some((b) => b.type === 'heading' && b.level > 3)) {
     warnings.push('检测到 H4 及以上标题：公众号正文建议不超过 3 层标题，已按 H3 视觉渲染。');
   }
   const h2s = blocks.filter((b): b is Extract<Block, { type: 'heading' }> => b.type === 'heading' && b.level === 2);
   if (h2s.length > 0 && !h2s.every((b, i) => b.text.startsWith(`${i + 1}. `))) {
-    warnings.push('二级标题必须写成“## 1. 标题”形式，阿拉伯数字从 1 连续编号；H1/H3 不加此序号。');
+    warnings.push('二级标题必须写成“## 1. 标题”形式，阿拉伯数字从 1 连续编号。');
+  }
+  let h2n = 0;
+  let h3m = 0;
+  let h3Ok = true;
+  let sawH3 = false;
+  for (const b of blocks) {
+    if (b.type !== 'heading') continue;
+    if (b.level === 2) {
+      h2n += 1;
+      h3m = 0;
+    } else if (b.level === 3) {
+      sawH3 = true;
+      if (h2n === 0) {
+        h3Ok = false;
+        break;
+      }
+      h3m += 1;
+      if (!b.text.startsWith(`${h2n}.${h3m} `)) {
+        h3Ok = false;
+        break;
+      }
+    }
+  }
+  if (sawH3 && !h3Ok) {
+    warnings.push('三级标题必须写成“### 1.1 标题”形式，N.M 中 N 为所属二级标题序号，M 在该节内从 1 连续编号。');
   }
   const quoteTexts = collectSearchTexts(blocks).join('\n');
   if (/[「」『』]/.test(quoteTexts)) {
     warnings.push('正文请使用中文双引号“”，不要使用「」或『』。');
   }
   if (blocks.some((b) => IMAGE_RE.test(blockText(b)))) {
-    warnings.push('检测到图片：请先将图片上传到公众号素材库，粘贴后的外链图片可能失效。');
+    warnings.push('检测到图片：PNG/JPG 建议上传素材库；小于 5MB 的 GIF 可用一键复制页按动图内联粘贴。');
   }
 
   // 孤儿引用：文内 [N] 无对应参考文献条目

@@ -112,7 +112,7 @@ export interface Theme {
     surface: string;
   };
 
-  /** 整篇正文的包裹容器样式（如暖白纸张底）；空对象表示不包裹 */
+  /** 整篇正文的包裹容器样式（如暖白纸张底）；空对象表示不包裹。有 backgroundColor 时引擎会嵌套 section，并给每个块和独立图片铺上同一底色（公众号表格里不能放图，不能用 table 铺底）。 */
   article: Style;
 
   // —— 组件样式 ——

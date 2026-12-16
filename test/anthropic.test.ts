@@ -10,8 +10,10 @@ test('anthropic 主题已注册', () => {
 test('anthropic 主题输出暖白纸张包裹 + 衬线正文', () => {
   const { html } = format('正文段落。', { theme: 'anthropic' });
   assert.ok(html.includes('background-color:#faf9f5'), '应包含象牙底');
+  assert.ok(html.includes('color-scheme:only light'), '应锁定浅色，不跟随系统深色');
   assert.ok(html.includes('font-family:Georgia'), '正文应为衬线');
   assert.ok(html.startsWith('<section style='), '应包裹整篇 section');
+  assert.doesNotMatch(html, /<td bgcolor=/, '纸张底不能靠表格，否则插图会拆掉底色');
 });
 
 test('anthropic 正文字号适合手机阅读列宽', () => {

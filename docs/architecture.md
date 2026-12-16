@@ -27,6 +27,7 @@ Markdown  ──parse──▶  Block[]  ──render──▶  内联样式 HTM
 | `src/core/format.ts` | 编排入口 + 统计 + 告警 |
 | `src/themes/types.ts` | Theme / Style 契约 |
 | `src/themes/minimal.ts` | 默认主题 |
+| `src/themes/anthropic.ts` | 暖白研究主题 |
 | `src/themes/registry.ts` | 主题注册与查找 |
 | `src/index.ts` | 公共 API |
 | `src/cli.ts` | CLI 入口 |
@@ -39,7 +40,7 @@ Markdown  ──parse──▶  Block[]  ──render──▶  内联样式 HTM
 2. 在 `registry.ts` 或调用侧 `registerTheme(myTheme)`；
 3. CLI `--theme <id>` 或 API `format(md, { theme: '<id>' })` 使用。
 
-内置 `minimal` 与 `anthropic` 即两个主题实例；`anthropic` 演示了 `article` 整篇包裹（暖白纸张底 + 640px 阅读列宽）与「无衬线标题 + 衬线正文」的搭配。
+内置 `minimal`、`anthropic` 两个主题实例；`anthropic` 演示了 `article` 整篇包裹（浅色纸张 + 640px 阅读列宽）。
 
 详见 `docs/theme-guide.md`。
 
@@ -63,8 +64,9 @@ Markdown  ──parse──▶  Block[]  ──render──▶  内联样式 HTM
 
 - 仅使用内联 `style`（公众号编辑器会移除 `<style>` 与 `<link>`）；
 - 容器用 `<section>`（在公众号富文本中保留最完整）；
+- 整篇底色用嵌套 `section` 铺到每个块和独立图片上：不要用 layout `table`（公众号表格里不能放图，一插图就把底色拆掉）；
 - 代码块 `white-space: pre-wrap; word-break: break-all;` 防移动端横向溢出；
-- 标题不超过 3 层（H4+ 降级为 H3 视觉并在 `warnings` 提示）；二级标题须为 `## 1. …` 连续编号，否则写入 `warnings`；
+- 标题不超过 3 层（H4+ 降级为 H3 视觉并在 `warnings` 提示）；二级标题须为 `## 1. …` 连续编号，三级标题须为 `### 1.1 …`（N 为所属章号），否则写入 `warnings`；
 - 图片需先上传公众号素材库（外链在粘贴后可能失效），工具会在 `warnings` 提示；
 - 正文 `<a href>` 仅允许 `mp.weixin.qq.com`；其它域名与页内锚点改为纯文本 / 非链接（公众号会提示「请勿插入非 mp.weixin.qq.com 域名的链接」）；
 - 引用上标只用 `<sup>`，正文不输出 `<a href="#ref-N">`；文末条目仍带 `id="ref-N"` 与 URL 文本。

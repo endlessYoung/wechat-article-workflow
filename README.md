@@ -28,7 +28,7 @@ It solves the **view-layer typesetting** problem (fonts, spacing, color, compone
 - **Citation module** — inline superscript `[1]` markers + a footnote-style reference list (`::: references`).
 - **WeChat-safe output** — no `<style>`/external CSS; cards & code blocks wrapped in `<section>`; `white-space: pre-wrap` prevents mobile overflow.
 - **Style & logic separated** — all visual rules live in a `Theme` contract; the renderer has zero hard-coded colors. Add a look = write one `Theme` object + `registerTheme()`.
-- **Built-in themes** — `minimal` (clean modern) and `anthropic` (warm ivory paper, serif body — inspired by Anthropic's research pages).
+- **Built-in themes** — `minimal` (clean modern) and `anthropic` (warm ivory paper, serif body — inspired by Anthropic's research pages). No dark theme.
 - **Agent-native** — library API + CLI + SKILL.md manual + `wechat_format` tool contract, ready for DeepSeek Harness / plugins.
 - **Zero runtime dependencies** — a self-contained Markdown parser, Node >= 18.
 
@@ -60,7 +60,7 @@ console.log(html); // paste-ready fragment
 
 | Component | Syntax |
 | --- | --- |
-| Headings | `#` `## N. title` `###` |
+| Headings | `#` `## N. title` `### N.M title` |
 | Paragraph / bold / italic / strikethrough | blank lines / `**x**` / `*x*` / `~~x~~` |
 | Inline code / link / image | `` `x` `` / `[text](url)` (clickable only for mp.weixin.qq.com) / `![alt](url)` |
 | Blockquote | `> text` |
@@ -117,8 +117,8 @@ The repo ships utility scripts that turn raw material into a finished, publishab
 # 1) OCR screenshots/text material (when the model has no vision)
 npm run ocr -- path/to/images/
 
-# 2) Convert ALL fenced code blocks to images (required; do not omit any code)
-npm run code-shot -- --md article.md --all --replace
+# 2) Convert ALL fenced code blocks to images (required; --theme must match step 3)
+npm run code-shot -- --md article.md --all --replace --theme anthropic
 
 # 3) Format the article into inline-styled HTML
 node dist/cli.js article.md -o article.html --theme anthropic
@@ -134,7 +134,7 @@ npm run cover -- path/to/cover.html
 #    -> cover.png / cover.jpg (upload the jpg)
 ```
 
-Then open `article-copy.html`, click **“📋 一键复制到公众号”**, and paste (Ctrl+V) into the WeChat editor — images are fetched from jsDelivr automatically.
+Then open `article-copy.html`, click **“📋 一键复制到公众号”**, and paste (Ctrl+V) into the WeChat editor. Images in the copy page are inlined, so the paste does not depend on local file paths.
 
 > `npm run publish` uploads images to a GitHub repo (`WECHAT_IMG_REPO`, default `endlessYoung/wechat-blog-images`) and rewrites `src` to `cdn.jsdelivr.net` URLs. It reads the token from `GITHUB_TOKEN` or `gh auth token`.
 >

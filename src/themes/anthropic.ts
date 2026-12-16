@@ -8,6 +8,7 @@ import type { Theme } from './types.js';
  * - 无衬线标题（近似 Styrene）+ 衬线正文（近似 Tiempos Text）；
  * - 整篇以象牙「纸张」卡片呈现，阅读列宽 640px 居中、标题居中；
  * - 脚注/引用上标用衬线 + agate 灰 #b0aea5。
+ * - 始终浅色：外层 color-scheme:only light，不跟随系统 / 微信夜间模式反色。
  *
  * 全部使用公众号编辑器可靠支持的内联样式属性。
  */
@@ -21,7 +22,7 @@ const MONO = '"JetBrains Mono", "SF Mono", "SFMono-Regular", Consolas, Menlo, "C
 export const anthropic: Theme = {
   id: 'anthropic',
   name: '暖白研究（Anthropic 风）',
-  description: '致敬 Anthropic 研究页：暖白象牙底、陶土强调色、无衬线标题 + 衬线正文、宽留白与上标脚注。',
+  description: '致敬 Anthropic 研究页：暖白象牙底、陶土强调色、无衬线标题 + 衬线正文、宽留白与上标脚注。始终浅色，不跟随系统深色。',
 
   base: {
     fontFamily: SANS,
@@ -41,11 +42,12 @@ export const anthropic: Theme = {
   },
 
   article: {
-    backgroundColor: '#faf9f5',
-    padding: '24px 16px',
+    color: '#141413',
+    colorScheme: 'only light',
+    forcedColorAdjust: 'none',
     maxWidth: '640px',
     margin: '0 auto',
-    borderRadius: '6px',
+    padding: '0 8px',
   },
 
   h1: {
@@ -64,7 +66,7 @@ export const anthropic: Theme = {
     fontWeight: '600',
     lineHeight: '1.4',
     color: '#141413',
-    margin: '1.7em 0 0.55em',
+    margin: '1.1em 0 0.55em',
     letterSpacing: '0.2px',
   },
   h3: {
@@ -90,11 +92,10 @@ export const anthropic: Theme = {
 
   inlineCode: {
     fontFamily: MONO,
-    fontSize: '0.85em',
+    fontSize: '0.88em',
     color: '#9a4a2e',
-    backgroundColor: '#f0eee6',
-    padding: '2px 6px',
-    borderRadius: '5px',
+    backgroundColor: 'transparent',
+    padding: '0 3px',
   },
 
   blockquote: {
@@ -192,7 +193,7 @@ export const anthropic: Theme = {
   },
 
   divider: {
-    wrapper: { textAlign: 'center', margin: '2em 0', lineHeight: '1' },
+    wrapper: { textAlign: 'center', margin: '1.1em 0', lineHeight: '1' },
     line: { display: 'inline-block', width: '80px', height: '1px', backgroundColor: '#e8e6dc' },
   },
 
@@ -272,7 +273,7 @@ export const anthropic: Theme = {
       label: '提示',
       icon: 'lightbulb',
       wrapper: {
-        backgroundColor: '#f0eee6',
+        backgroundColor: '#f6f8fa',
         borderLeft: '3px solid #d97757',
         borderRadius: '6px',
         padding: '12px 16px',
@@ -285,7 +286,7 @@ export const anthropic: Theme = {
       label: '说明',
       icon: 'info',
       wrapper: {
-        backgroundColor: '#f0eee6',
+        backgroundColor: '#f6f8fa',
         borderLeft: '3px solid #7c7c74',
         borderRadius: '6px',
         padding: '12px 16px',
@@ -298,7 +299,7 @@ export const anthropic: Theme = {
       label: '注意',
       icon: 'warning',
       wrapper: {
-        backgroundColor: '#fcf6f0',
+        backgroundColor: '#fcf8f2',
         borderLeft: '3px solid #d47f2a',
         borderRadius: '6px',
         padding: '12px 16px',
@@ -311,13 +312,13 @@ export const anthropic: Theme = {
       label: '重点',
       icon: 'star',
       wrapper: {
-        backgroundColor: '#f9ede9',
-        borderLeft: '3px solid #b25c3c',
+        backgroundColor: '#f6f8fa',
+        borderLeft: '3px solid #2d3748',
         borderRadius: '6px',
         padding: '12px 16px',
         margin: '1.4em 0',
       },
-      title: { fontFamily: SANS, margin: '0 0 4px', fontWeight: '600', color: '#b25c3c', fontSize: '15px' },
+      title: { fontFamily: SANS, margin: '0 0 4px', fontWeight: '600', color: '#2d3748', fontSize: '15px' },
       content: { fontFamily: SERIF, margin: '0', lineHeight: '1.75', color: '#141413', fontSize: '15px' },
     },
   },
